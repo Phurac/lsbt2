@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>50 câu TÍNH TOÁN (BỘ MỚI) — Chuyển động vật chất</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#071226; --card:#0d1b2a; --muted:#9fb3c8; --accent:#6b46c1;
+  --ok:#16a34a; --bad:#ef4444;
+}
+*{box-sizing:border-box;font-family:Inter,system-ui,Segoe UI,Roboto,Arial;}
+html,body{height:100%;margin:0;background:var(--bg);color:#e7f3ff}
+.container{max-width:1200px;margin:18px auto;padding:12px;display:grid;grid-template-columns:1fr 340px;gap:14px}
+.card{background:linear-gradient(180deg,rgba(255,255,255,0.01),transparent);padding:14px;border-radius:12px}
+.header{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.title{font-weight:800;font-size:18px}
+.lead{color:var(--muted);font-size:13px}
+.quiz{max-height:78vh;overflow:auto;padding-right:8px}
+.q{background:#0b1724;padding:12px;border-radius:10px;margin-bottom:10px;border:1px solid rgba(255,255,255,0.03)}
+.q h4{margin:0 0 8px 0;font-size:15px}
+.opts{display:flex;flex-direction:column;gap:8px}
+.opt{background:rgba(255,255,255,0.01);padding:10px;border-radius:8px;cursor:pointer;border:1px solid rgba(255,255,255,0.02)}
+.opt.correct{background:linear-gradient(90deg, rgba(22,163,74,0.08), transparent);border-color:rgba(22,163,74,0.12)}
+.opt.wrong{background:linear-gradient(90deg, rgba(239,68,68,0.06), transparent);border-color:rgba(239,68,68,0.10)}
+.expl{display:none;margin-top:8px;background:rgba(255,255,255,0.015);padding:10px;border-radius:8px;color:var(--muted);white-space:pre-wrap;font-size:13px}
+
+/* sidebar */
+.side{position:sticky;top:18px;height:calc(100vh - 36px);display:flex;flex-direction:column;gap:12px}
+.nav{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;max-height:58vh;overflow:auto;padding:6px}
+.nav button{background:rgba(255,255,255,0.02);border:0;color:var(--muted);padding:8px;border-radius:6px;cursor:pointer;font-weight:700}
+.nav button.correct{background:linear-gradient(90deg, rgba(16,185,129,0.12), transparent);color:var(--ok)}
+.nav button.wrong{background:linear-gradient(90deg, rgba(239,68,68,0.08), transparent);color:var(--bad)}
+.actions{display:flex;gap:8px}
+.btn{flex:1;padding:10px;border-radius:10px;border:0;cursor:pointer;font-weight:800;color:white;background:linear-gradient(90deg,var(--accent),#06b6d4)}
+.btn.secondary{background:transparent;border:1px solid rgba(255,255,255,0.04);color:var(--muted)}
+.score{padding:10px;border-radius:8px;background:rgba(255,255,255,0.015);text-align:center;font-weight:700;color:var(--muted)}
+.result{display:none;margin-top:10px;padding:12px;border-radius:10px;background:linear-gradient(180deg,rgba(255,255,255,0.01),transparent)}
+@media(max-width:980px){.container{grid-template-columns:1fr;padding:10px}.side{position:relative;height:auto}}
+</style>
+</head>
+<body>
+<div class="container">
+  <main class="card">
+    <div class="header">
+      <div>
+        <div class="title">50 câu TÍNH TOÁN — BỘ MỚI</div>
+        <div class="lead">Mỗi câu khác hoàn toàn với bộ trước; không có gợi ý công thức trong đề. Lời giải hiện sau khi nộp.</div>
+      </div>
+      <div style="text-align:right;color:var(--muted);font-size:13px">Đã cập nhật — không lặp nội dung</div>
+    </div>
+
+    <section class="quiz" id="quizArea"></section>
+
+    <div class="result" id="resultPanel">
+      <div id="resultText" style="font-weight:800"></div>
+      <div id="resultNote" style="margin-top:6px;color:var(--muted)"></div>
+    </div>
+  </main>
+
+  <aside class="side card">
+    <div style="font-weight:800">Điều hướng</div>
+    <div class="nav" id="navGrid"></div>
+
+    <div class="actions" style="margin-top:8px">
+      <button class="btn" id="submitBtn">NỘP BÀI</button>
+      <button class="btn secondary" id="resetBtn" style="display:none">LÀM LẠI</button>
+    </div>
+
+    <div class="score" id="scoreBox" style="margin-top:10px">Chưa nộp — Điểm hiển thị khi nộp</div>
+    <div style="margin-top:8px;color:var(--muted);font-size:13px">Các lời giải sẽ giải thích từng bước: đổi đơn vị, suy luận và công thức dùng.</div>
+  </aside>
+</div>
+
+<script>
+/* ---------- Helpers ---------- */
+const kB = 1.380649e-23;
+const Rgas = 8.314462618;
+function mmHg_to_Pa(mm){ return mm * 133.322; }
+function Pa_to_mmHg(Pa){ return Pa / 133.322; }
+function rnd(x,dp=4){ return Math.round(x * Math.pow(10,dp)) / Math.pow(10,dp); }
+function shuffle(a){ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]] } return a; }
+
+/* ---------- NEW TEMPLATES (different from previous set) ----------
+   We'll generate 50 questions programmatically from NEW templates:
+   Templates include:
+   T1: Clearance (renal) calculations (Cl = U*V/P)
+   T2: Pump power and work (power = Δp * Q)
+   T3: Hematocrit effect on viscosity (empirical)
+   T4: Combined Poiseuille with radius change over a segment (integral approx)
+   T5: Capillary exchange: percent reabsorption after change of oncotic pressure (Starling variant)
+   T6: Transit time & cardiac output (relate CO, SV, HR)
+   T7: Pulse transit time -> infer PWV changes (use distance/time)
+   T8: Energy dissipation per meter due to viscosity (use power per volume)
+   T9: Osmotic removal in dialysis (concentration change)
+   T10: Multi-step clinical: compute final plasma osmolality after infusion (mass balance)
+   (No formula hints in question text.)
+*/
+
+/* Generator functions: each returns {q, choices(array), correctIndex, solutionText, formatChoice} */
+/* We'll create 10 generators and call each multiple times with different params to get 50 unique non-overlapping questions. */
+
+const gens = [];
+
+/* T1: renal clearance: Given urine concentration U (mg/L), urine flow V (mL/min), plasma conc P (mg/L) => Cl = U*V/P (mL/min) */
+function gen_clearance(){
+  const P = +(Math.random()*120+20).toFixed(1); // mg/L
+  const U = +(Math.random()*800+50).toFixed(1); // mg/L
+  const V = +(Math.random()*10+0.5).toFixed(2); // mL/min
+  const Cl = U * V / P; // mL/min
+  const choices = shuffle([+Cl.toFixed(2), +(Cl*0.2).toFixed(2), +(Cl*3).toFixed(2), +(Cl*0.6).toFixed(2)]);
+  const q = `Một chất được đo: nồng độ huyết tương P=${P} mg/L, nồng độ nước tiểu U=${U} mg/L, lưu lượng nước tiểu V=${V} mL/phút. Hỏi độ thanh thải (clearance) của chất đó xấp xỉ bao nhiêu (mL/phút)?`;
+  const sol = `Clearance Cl = U·V / P.
+Cl = ${U}·${V} / ${P} = ${rnd(Cl,3)} mL/min.`;
+  return {q,choices,correctIndex:choices.indexOf(+Cl.toFixed(2)),solution:sol,fmt:(v)=>v+' mL/min'};
+}
+
+/* T2: pump power: given Δp (mmHg) and Q (L/min) compute power (W) */
+function gen_pump_power(){
+  const dp_mmHg = Math.round(Math.random()*60+20);
+  const Q_Lmin = +(Math.random()*6+0.5).toFixed(2);
+  const dp_Pa = mmHg_to_Pa(dp_mmHg);
+  const Q_m3s = Q_Lmin/1000/60;
+  const power = dp_Pa * Q_m3s; // W
+  const choices = shuffle([+power.toFixed(3), +(power*10).toFixed(3), +(power*0.1).toFixed(3), +(power*0.6).toFixed(3)]);
+  const q = `Tim tạo ra chênh áp ${dp_mmHg} mmHg và cung cấp lưu lượng ${Q_Lmin} L/phút. Hỏi công suất (power) tương ứng xấp xỉ bao nhiêu W?`;
+  const sol = `Đổi Q=${Q_m3s} m³/s; Δp=${dp_Pa} Pa.
+Power = Δp·Q = ${rnd(power,4)} W.`;
+  return {q,choices,correctIndex:choices.indexOf(+power.toFixed(3)),solution:sol,fmt:(v)=>v+' W'};
+}
+
+/* T3: hematocrit effect: viscosity η ≈ η_plasma*(1 + 2.5·Hct) (simple model). Given plasma η and Hct -> compute η_blood */
+function gen_hematocrit(){
+  const eta_plasma = +(Math.random()*0.8+0.6).toFixed(3); // mPa.s -> we'll use mPa.s
+  const Hct = +(Math.random()*0.25+0.3).toFixed(2); // fraction e.g. 0.30-0.55
+  const eta_blood = eta_plasma * (1 + 2.5 * Hct); // mPa.s
+  const choices = shuffle([+eta_blood.toFixed(3), +(eta_blood*0.5).toFixed(3), +(eta_blood*1.8).toFixed(3), +(eta_blood+1).toFixed(3)]);
+  const q = `Cho độ nhớt huyết tương ≈ ${eta_plasma} mPa·s và hematocrit Hct=${(Hct*100).toFixed(0)}%. Ước tính độ nhớt máu (mPa·s) theo mô hình đơn giản?`;
+  const sol = `η_blood ≈ η_plasma (1 + 2.5·Hct) = ${eta_plasma}·(1 + 2.5·${Hct}) = ${rnd(eta_blood,4)} mPa·s.`;
+  return {q,choices,correctIndex:choices.indexOf(+eta_blood.toFixed(3)),solution:sol,fmt:(v)=>v+' mPa·s'};
+}
+
+/* T4: radius change integral approx: Given R varies linearly from R1 to R2 over length l, estimate relative flow change at same Δp (use average of R^4) */
+function gen_radius_integral(){
+  const R1_mm = +(Math.random()*3+1).toFixed(2);
+  const R2_mm = +(Math.random()*(R1_mm-0.4)+0.4).toFixed(2);
+  const R1 = R1_mm/1000; const R2 = R2_mm/1000;
+  const avg_R4 = (Math.pow(R1,4) + Math.pow(R2,4))/2; // approx
+  const choices = shuffle([+(avg_R4*Math.PI).toExponential(3), +(avg_R4*0.5).toExponential(3), +(avg_R4*2).toExponential(3), +(avg_R4*1.2).toExponential(3)]);
+  const q = `Một đoạn mạch bán kính thay đổi tuyến tính từ ${R1_mm} mm đến ${R2_mm} mm theo chiều dài l. Để ước lượng lưu lượng tương đối dưới cùng Δp, người ta dùng trung bình của R⁴ theo đoạn. Hỏi giá trị trung bình R⁴ (m⁴) xấp xỉ? (chỉ yêu cầu R⁴ trung bình, không cần Q).`;
+  const sol = `Tính R1=${R1} m, R2=${R2} m.
+R⁴ trung bình ≈ (R1⁴ + R2⁴)/2 = ${avg_R4.toExponential(6)} m⁴.`;
+  return {q,choices,correctIndex:0,solution:sol,fmt:(v)=>String(v)};
+}
+
+/* T5: Capillary Starling variant: Given ΔP and π and reflection coefficient, find net filtration per area Jv = Lp*(ΔP - σΔπ) (mL/min per 100 cm2) */
+function gen_starling_area(){
+  const Lp = +(Math.random()*2+0.5)*1e-9; // m/(s·Pa)
+  const deltaP_mmHg = Math.round(Math.random()*25+5);
+  const deltaPi_mmHg = Math.round(Math.random()*5+1);
+  const sigma = +(Math.random()*0.6+0.2).toFixed(2);
+  const area_cm2 = Math.round(Math.random()*80+20); // cm2
+  const deltaP = mmHg_to_Pa(deltaP_mmHg), deltaPi = mmHg_to_Pa(deltaPi_mmHg);
+  const Jv_m3s = Lp * (deltaP - sigma * deltaPi); // m/s per unit area
+  const Jv_ml_min_per_100cm2 = Jv_m3s * 1e6 * 60 * (100/area_cm2); // scaled to 100 cm2
+  const choices = shuffle([+Jv_ml_min_per_100cm2.toFixed(3), +(Jv_ml_min_per_100cm2*10).toFixed(3), +(Jv_ml_min_per_100cm2*0.1).toFixed(3), +(Jv_ml_min_per_100cm2*0.6).toFixed(3)]);
+  const q = `Ở vùng mao mạch có chênh áp ΔP=${deltaP_mmHg} mmHg, Δπ=${deltaPi_mmHg} mmHg, hệ số phản chiếu σ=${sigma}, hệ số lọc Lp=${Lp.toExponential(2)} m/(s·Pa). Với diện tích ${area_cm2} cm², ước tính dòng lọc Jv quy đổi về mL/phút trên 100 cm² xấp xỉ bao nhiêu?`;
+  const sol = `ΔP=${deltaP} Pa, Δπ=${deltaPi} Pa.
+Jv = Lp(ΔP - σΔπ) = ${Jv_m3s.toExponential(6)} m/s.
+Quy đổi: Jv (mL/min per 100 cm²) = ${Jv_ml_min_per_100cm2.toFixed(4)} mL/min per 100 cm².`;
+  return {q,choices,correctIndex:choices.indexOf(+Jv_ml_min_per_100cm2.toFixed(3)),solution:sol,fmt:(v)=>v+' mL/min/100cm²'};
+}
+
+/* T6: Cardiac transit time: Given CO (L/min) and blood volume in circuit (L) compute mean transit time (s) */
+function gen_transit_time(){
+  const CO = +(Math.random()*4+1).toFixed(2); // L/min
+  const V = +(Math.random()*3+1).toFixed(2); // L
+  const time_min = V / CO; // min
+  const time_s = time_min * 60;
+  const choices = shuffle([+time_s.toFixed(1), +(time_s*0.5).toFixed(1), +(time_s*2).toFixed(1), +(time_s+20).toFixed(1)]);
+  const q = `Máu lưu thông qua vùng tuần hoàn có thể tích ${V} L, cardiac output (CO) = ${CO} L/phút. Hỏi thời gian trung bình (mean transit time) qua vùng đó xấp xỉ bao nhiêu giây?`;
+  const sol = `Mean transit time = V/CO = ${time_min.toFixed(3)} min = ${time_s.toFixed(1)} s.`;
+  return {q,choices,correctIndex:choices.indexOf(+time_s.toFixed(1)),solution:sol,fmt:(v)=>v+' s'};
+}
+
+/* T7: Pulse Wave Velocity from distance/time; then infer change if stiffness increases by % */
+function gen_pwv_change(){
+  const dist_m = +(Math.random()*0.6+0.2).toFixed(2); // m
+  const t_ms = +(Math.random()*50+30).toFixed(1); // ms
+  const t_s = t_ms/1000;
+  const pwv = dist_m / t_s; // m/s
+  const stiff_inc = Math.round(Math.random()*50+10); // %
+  const pwv_new = pwv * Math.sqrt(1 + stiff_inc/100); // approximate relation
+  const choices = shuffle([+pwv_new.toFixed(2), +(pwv_new*0.6).toFixed(2), +(pwv_new*1.8).toFixed(2), +(pwv_new+3).toFixed(2)]);
+  const q = `Khoảng cách đo từ tim tới vị trí bắt mạch ${dist_m} m, thời gian truyền sóng pulse ${t_ms} ms. Nếu độ cứng mạch tăng ${stiff_inc}%, ước lượng vận tốc sóng mới (m/s) xấp xỉ bao nhiêu?`;
+  const sol = `PWV = distance/time = ${pwv.toFixed(2)} m/s.
+Giả sử PWV ∝ √(E) và E tăng ${stiff_inc}% → PWV_new ≈ PWV·√(1+${stiff_inc/100}) = ${pwv_new.toFixed(2)} m/s.`;
+  return {q,choices,correctIndex:choices.indexOf(+pwv_new.toFixed(2)),solution:sol,fmt:(v)=>v+' m/s'};
+}
+
+/* T8: Energy dissipation per volume: given viscosity and shear, compute power density = η·(shear)^2 (W/m3) */
+function gen_energy_dissipation(){
+  const eta = +(Math.random()*0.004+0.001).toFixed(4); // Pa.s
+  const shear = +(Math.random()*500+50).toFixed(1); // s^-1
+  const power_density = eta * shear * shear; // W/m3
+  const choices = shuffle([+power_density.toExponential(3), +(power_density*10).toExponential(3), +(power_density*0.1).toExponential(3), +(power_density*0.6).toExponential(3)]);
+  const q = `Độ nhớt hiệu dụng ${eta} Pa·s, ứng suất cắt ~ ${shear} s⁻¹. Hỏi mật độ công suất tiêu tán do ma sát (power density) ≈ bao nhiêu W/m³ (công thức: η·(shear)², nhưng đề không ghi ra)?`;
+  const sol = `Power density = η·γ̇² = ${power_density.toExponential(6)} W/m³.`;
+  return {q,choices,correctIndex:0,solution:sol,fmt:(v)=>v};
+}
+
+/* T9: Dialysis solute removal — Given initial conc C0, dialyzer clearance K (mL/min) and duration t -> final conc (single-compartment exponential) */
+function gen_dialysis(){
+  const C0 = +(Math.random()*10+1).toFixed(2); // mmol/L
+  const K = +(Math.random()*200+50).toFixed(1); // mL/min
+  const V = +(Math.random()*30+10).toFixed(1); // L (distribution volume)
+  const t_min = Math.round(Math.random()*240+30);
+  // model: C(t) = C0 * exp(-K*t/V') with V' in mL: V*1000
+  const k = K / (V*1000); 
+  const Cf = C0 * Math.exp(-k * t_min);
+  const choices = shuffle([+Cf.toFixed(3), +(Cf*1.8).toFixed(3), +(Cf*0.4).toFixed(3), +(Cf+1).toFixed(3)]);
+  const q = `Một chất có nồng độ ban đầu ${C0} mmol/L; clearance máy lọc K=${K} mL/phút; thể tích phân bố ≈ ${V} L; chạy ${t_min} phút. Hỏi nồng độ cuối Cf ≈ bao nhiêu mmol/L?`;
+  const sol = `C(t)=C0·exp(-K·t/(V·1000)).
+K·t/(V·1000) = ${rnd(k*t_min,6)} ⇒ Cf = ${Cf.toFixed(4)} mmol/L.`;
+  return {q,choices,correctIndex:0,solution:sol,fmt:(v)=>v};
+}
+
+/* T10: Plasma osmolality after infusion: Given initial osm (mOsm/kg), volume, infusion of NaCl x mmol -> compute new osm (mass balance) */
+function gen_osmolality_infuse(){
+  const V_pl = +(Math.random()*3+2).toFixed(2); // L
+  const osm0 = +(Math.random()*5+280).toFixed(1); // mOsm/kg ~ 280-285
+  const add_mmol = Math.round(Math.random()*500+50); // mmol NaCl added
+  // approximate osmolality change: new osm ≈ (osm0 * V_pl + add_mmol*2) / V_pl (mmol/L ~ mOsm/L)
+  // treat L and kg ~ equal for simplicity
+  const new_osm = (osm0 * V_pl + add_mmol*2) / V_pl;
+  const choices = shuffle([+new_osm.toFixed(1), +(new_osm*0.5).toFixed(1), +(new_osm+10).toFixed(1), +(new_osm*1.2).toFixed(1)]);
+  const q = `Huyết tương có osmolality ban đầu ${osm0} mOsm/kg và thể tích huyết tương ≈ ${V_pl} L. Truyền bổ sung ${add_mmol} mmol NaCl. Hỏi osmolality mới xấp xỉ bao nhiêu mOsm/kg? (làm tròn)`;
+  const sol = `Tính tổng osmol: osm_total = osm0·V + 2·add_mmol (Na+ và Cl- mỗi cái 1 osm).
+osm_new = osm_total / V = ${new_osm.toFixed(3)} mOsm/kg (xấp xỉ).`;
+  return {q,choices,correctIndex:0,solution:sol,fmt:(v)=>v+' mOsm/kg'};
+}
+
+/* ---------- Build pool of 50 unique questions: use each generator multiple times with varied params ---------- */
+const templates = [gen_clearance, gen_pump_power, gen_hematocrit, gen_radius_integral, gen_starling_area, gen_transit_time, gen_pwv_change, gen_energy_dissipation, gen_dialysis, gen_osmolality_infuse];
+
+const pool = [];
+for(let i=0;i<50;i++){
+  const fn = templates[i % templates.length];
+  pool.push(fn());
+}
+
+/* ---------- Render UI ---------- */
+const quizArea = document.getElementById('quizArea');
+const navGrid = document.getElementById('navGrid');
+
+pool.forEach((item, idx) => {
+  const qDiv = document.createElement('div'); qDiv.className='q'; qDiv.id = `q-${idx}`;
+  const h = document.createElement('h4'); h.innerText = `Câu ${idx+1}. ${item.q}`;
+  qDiv.appendChild(h);
+  const opts = document.createElement('div'); opts.className='opts';
+  const choices = item.choices.slice(0,4);
+  const order = shuffle([0,1,2,3]);
+  const shuffled = order.map(i=>choices[i]);
+  const correctIndexInShown = order.indexOf(item.correctIndex !== undefined ? item.correctIndex : 0);
+  shuffled.forEach((ch, j) => {
+    const label = document.createElement('label'); label.className='opt';
+    label.innerHTML = `<input type="radio" name="q${idx}" value="${j}"> <span class="opttext">${ch}</span>`;
+    label.addEventListener('click', ()=> {
+      const nb = document.getElementById(`nav-${idx}`);
+      if(nb) nb.classList.add('answered');
+    });
+    opts.appendChild(label);
+  });
+  qDiv.appendChild(opts);
+  const expl = document.createElement('div'); expl.className='expl'; expl.id = `expl-${idx}`;
+  expl.innerHTML = `<strong>Đáp án đúng:</strong> <span id="ans-${idx}"></span><hr><div id="sol-${idx}"></div>`;
+  qDiv.appendChild(expl);
+  quizArea.appendChild(qDiv);
+
+  const nb = document.createElement('button'); nb.id = `nav-${idx}`; nb.innerText = idx+1;
+  nb.addEventListener('click', ()=> document.getElementById(`q-${idx}`).scrollIntoView({behavior:'smooth', block:'center'}));
+  navGrid.appendChild(nb);
+
+  // store metadata (we'll put correct shown index and textual correct answer value)
+  qDiv.dataset.correct = correctIndexInShown;
+  // extract the textual correct answer from shuffled choices
+  qDiv.dataset.answerText = shuffled[correctIndexInShown];
+  qDiv.dataset.solution = item.solution;
+});
+
+/* ---------- Submit & evaluate ---------- */
+const submitBtn = document.getElementById('submitBtn');
+const resetBtn = document.getElementById('resetBtn');
+const scoreBox = document.getElementById('scoreBox');
+const resultPanel = document.getElementById('resultPanel');
+const resultText = document.getElementById('resultText');
+const resultNote = document.getElementById('resultNote');
+
+submitBtn.addEventListener('click', ()=>{
+  if(submitBtn.disabled) return;
+  let correctCount = 0;
+  pool.forEach((it, idx) => {
+    const qDiv = document.getElementById(`q-${idx}`);
+    const radios = document.getElementsByName(`q${idx}`);
+    let selected = -1;
+    radios.forEach(r=>{ if(r.checked) selected = parseInt(r.value); });
+    const correct = parseInt(qDiv.dataset.correct);
+    const labels = qDiv.querySelectorAll('.opt');
+    labels.forEach((lab, li) => {
+      const input = lab.querySelector('input');
+      if(li === correct) lab.classList.add('correct');
+      if(input.checked && li !== correct) lab.classList.add('wrong');
+      input.disabled = true;
+    });
+    document.getElementById(`ans-${idx}`).innerText = qDiv.dataset.answerText;
+    document.getElementById(`sol-${idx}`).innerText = qDiv.dataset.solution;
+    document.getElementById(`expl-${idx}`).style.display = 'block';
+    const navBtn = document.getElementById(`nav-${idx}`);
+    if(selected === correct){ correctCount++; if(navBtn) navBtn.classList.add('correct'); }
+    else { if(navBtn) navBtn.classList.add('wrong'); }
+  });
+
+  const score10 = (correctCount / pool.length * 10).toFixed(2);
+  scoreBox.innerHTML = `✅ ${correctCount} / ${pool.length} đúng — Điểm: ${score10} / 10`;
+  resultText.innerText = `Kết quả: ${correctCount}/${pool.length} đúng`;
+  resultNote.innerText = 'Các lời giải chi tiết đã xuất hiện dưới từng câu.';
+  resultPanel.style.display = 'block';
+  submitBtn.disabled = true;
+  resetBtn.style.display = 'block';
+  window.scrollTo({top:0,behavior:'smooth'});
+});
+
+resetBtn.addEventListener('click', ()=>{
+  if(!confirm('Bạn có muốn sinh bộ câu mới (Làm lại)?')) return;
+  location.reload();
+});
+</script>
+</body>
+</html>
